@@ -1733,7 +1733,10 @@ function reconcilePlan(){
   let lost=0;const items=[...plan.entries()];plan.clear();
   for(const [k,v] of items){
     if(isFree(v.r)){plan.set(k,v);continue}
-    const ts=v.t.getTime(),hit=racesForDay(dayKey(v.t)).find(r=>(r.name===v.r.name||r.name===v.r.name+' - Fixed')&&r.starts.some(s=>s.getTime()===ts));
+    // primero se busca la serie con su nombre exacto; solo si no existe se acepta la variante « - Fixed» (planes antiguos).
+    // Así «Formula B - Super Formula Series» no se convierte en «… - Fixed» cuando existen las dos y salen a la misma hora.
+    const ts=v.t.getTime(),cands=racesForDay(dayKey(v.t)).filter(r=>r.starts.some(s=>s.getTime()===ts)),
+      hit=cands.find(r=>r.name===v.r.name)||cands.find(r=>r.name===v.r.name+' - Fixed');
     if(hit)plan.set(key(hit,v.t),{r:hit,t:v.t});else lost++;
   }
   return lost;
