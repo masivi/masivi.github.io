@@ -624,7 +624,7 @@ function parseMeta(lines,series){
   }
   return {s:+s,y:+y,w1,pv:PV};
 }
-const APP_VERSION='1.23';   // formato A.B(.C): cada cambio sube B; C solo en cambios menores (lo indica el usuario)
+const APP_VERSION='1.24';   // formato A.B(.C): cada cambio sube B; C solo en cambios menores (lo indica el usuario)
 const PV=4;
 const splitCars=s=>String(s).split(/,\s+(?=[A-Z\[\('0-9])/).map(x=>x.trim()).filter(Boolean);
 function cleanTitle(t){
@@ -1778,7 +1778,21 @@ function applyState(s){
   own=new Set(Array.isArray(s.own)?s.own.filter(x=>typeof x==='string'):[]);
   ownCar=new Set(Array.isArray(s.ownc)?s.ownc.filter(x=>typeof x==='string'):[]);
   AV=s.avail&&typeof s.avail==='object'&&!Array.isArray(s.avail)?s.avail:{};
-  plan.clear();(s.plan||[]).forEach(o=>plan.set(o.k,{r:o.r,t:new Date(o.t)}));
+  plan.clear();sanePlan(s.plan).forEach(([k,v])=>plan.set(k,v));
+}
+// Los planes que llegan de fuera (importar, carpeta compartida, nube) no son de fiar: se dejan solo los campos esperados, con su tipo.
+function sanePlan(list){
+  const id=x=>String(x==null?'':x).replace(/[^\w|@.:-]/g,'_').slice(0,80);
+  const str=(x,n)=>typeof x==='string'?x.slice(0,n):'';
+  const num=(x,lo,hi,d)=>{x=+x;return Number.isFinite(x)?Math.min(hi,Math.max(lo,x)):d};
+  const out=[];
+  for(const o of Array.isArray(list)?list:[]){
+    if(!o||typeof o!=='object'||!o.r||typeof o.r!=='object')continue;
+    const tt=+o.t;if(!Number.isFinite(tt))continue;
+    const r=o.r,manual=!!r.manual;
+    out.push([id(o.k),{r:{uid:id(r.uid),name:str(r.name,200),lic:/^[A-Z]$/.test(r.lic)?r.lic:(manual?'M':'R'),cat:str(r.cat,30).replace(/[^\w ]/g,''),track:str(r.track,200),dur:num(r.dur,1,1440,30),est:r.est?1:0,laps:Math.round(num(r.laps,0,999,0)),unc:!!r.unc,manual,free:!!r.free,car:str(r.car,200)},t:new Date(tt)}]);
+  }
+  return out;
 }
 let savedAt='';
 function defaultActive(){const k=dayKey(new Date());for(let i=0;i<7;i++)if(dayInfo(i).key===k)return i;return 0}
